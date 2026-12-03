@@ -1,0 +1,32 @@
+{
+  "name": "chatbot-mastra",
+  "version": "1.0.0",
+  "description": "Daily Orders chatbot sample built with Mastra + TypeScript",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@mastra/core": "^1.87.0",
+    "@mastra/libsql": "^1.33.0",
+    "@mastra/memory": "^1.42.0",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.9"
+  }
+}

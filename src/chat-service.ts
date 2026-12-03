@@ -171,7 +171,7 @@ export class ChatService {
     const usage = {
       input_tokens: results.reduce((n, r) => n + (r.usage?.inputTokens ?? 0), 0),
       output_tokens: results.reduce((n, r) => n + (r.usage?.outputTokens ?? 0), 0),
-      requests: results.reduce((n, r) => n + (r.steps?.length ?? 1), 0),
+      requests: results.reduce((n, r) => n + Math.max(1, r.steps?.length ?? 0), 0),
     };
     this.opts.log?.(`turn ${thread} tokens in=${usage.input_tokens} out=${usage.output_tokens} requests=${usage.requests}`);
     return { reply, awaiting_confirmation: pending.length > 0, pending, usage };

@@ -1,7 +1,7 @@
 /** The Mastra agent (instructions + tools + memory) and the Mastra instance that hosts it. */
 import { Agent } from '@mastra/core/agent';
 import { Mastra } from '@mastra/core';
-import { createLogger } from '@mastra/core/logger';
+import { ConsoleLogger } from '@mastra/core/logger';
 import { LibSQLStore } from '@mastra/libsql';
 import { Memory } from '@mastra/memory';
 import { longDate } from '../dates.js';
@@ -57,7 +57,7 @@ export function buildMastra(opts: BuildOptions) {
     agents: { [AGENT_ID]: agent },
     // Holds conversation threads (memory) and suspended runs waiting for approval.
     storage: new LibSQLStore({ id: 'chatbot', url: opts.storageUrl }),
-    logger: createLogger({ name: 'chatbot', level: opts.logLevel ?? 'info' }),
+    logger: new ConsoleLogger({ name: 'chatbot', level: opts.logLevel ?? 'info' }),
   });
   return { mastra, agent: mastra.getAgent(AGENT_ID), memory };
 }

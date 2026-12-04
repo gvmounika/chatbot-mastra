@@ -1,6 +1,6 @@
 # Daily Orders chatbot (Mastra + TypeScript sample)
 
-The same chatbot as [`chatbot-agent`](../chatbot-agent) (Python + Pydantic AI), rebuilt with
+The same chatbot as [`chatbot-agent`](https://github.com/gvmounika/chatbot-agent) (Python + Pydantic AI), rebuilt with
 **TypeScript + Mastra + Hono**. It receives a chat message, lets a Mastra agent decide which OFBiz
 tools to call, and returns a reply.
 

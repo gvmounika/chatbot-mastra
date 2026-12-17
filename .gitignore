@@ -4,3 +4,7 @@ data/
 *.db
 *.db-*
 .mastra/
+
+# Python virtualenv for the Pipecat voice front end
+voice/.venv/
+__pycache__/

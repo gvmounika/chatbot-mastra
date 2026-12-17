@@ -73,6 +73,72 @@ CHATBOT_OFBIZ_PASSWORD=<password>
 For a local OFBiz with a self-signed certificate, export the certificate as PEM and start Node with
 `NODE_EXTRA_CA_CERTS=path/to/ofbiz-cert.pem` so it is trusted (do not turn TLS checks off).
 
+## Speak into the chat page (microphone)
+
+The test page has a 🎤 button next to Send. Tap it, speak (Hindi, Telugu, English or a mix), and tap it again.
+The recording goes to Sarvam, which returns the text, and that text is sent to `/chat` like a typed message.
+Replies to spoken messages are also read aloud; the 🔊 button in the header turns that off.
+
+- **Choose the provider** in the bar above the input: *Listen with* Sarvam or Deepgram, *Speak with* Sarvam or ElevenLabs. Only providers whose key is in `.env` are listed (`SARVAM_API_KEY`, `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY`); the choice is remembered. Each message shows who heard or spoke it and how long it took, for comparing. Deepgram has no Telugu; ElevenLabs uses Flash v2.5 for Hindi/English and eleven_v3 for Telugu. env`. With no key the mic button is hidden. Restart the server after adding the key.
+- While an order waits for confirmation, a short spoken "haan ji", "theek hai" or "అవును" counts as YES, and "nahi" or "వద్దు" as NO.
+- Push to talk only: no live conversation or interrupting the bot. For that, see the voice prototype below.
+- Endpoints: `POST /speech/transcribe` (WAV in, text out), `POST /speech/speak` (text in, MP3 out), `GET /speech/status`.
+  Code: `src/speech.ts` (endpoints and the yes/no and speech-text rules, mirroring `voice/speech_text.py`) and `public/index.html` (recording). Speech is transcribed in Sarvam's codemix mode (Hindi/Telugu words in their own script, English in English) so the bot answers in the language you spoke, and the reply voice follows the reply's script (Telugu, Hindi, else Indian English). If a recording is silent the page says so instead of sending it. Optional overrides: `VOICE_STT_MODEL`, `VOICE_WEB_STT_MODE`, `VOICE_TTS_MODEL`, `VOICE_TTS_VOICE`.
+
+## Talk to it (voice prototype, Pipecat)
+
+`voice/pipecat_bot.py` puts a voice in front of the Mastra bot, using [Pipecat](https://docs.pipecat.ai/)
+for the live audio and a speech provider of your choice (Google by default). Pipecat is Python, so it
+runs as a separate process and calls this server's `POST /chat` with `channel: "voice"`:
+
+```
+browser mic -> WebRTC -> speech-to-text -> turn detection (Silero VAD)
+   -> MastraChatBridge -> POST /chat (Mastra: tools, approval, memory) -> text-to-speech -> speaker
+```
+
+```bash
+# terminal 1: the Mastra server
+npm start
+
+# terminal 2: the voice bot (Python 3.10+)
+python -m venv voice/.venv
+voice\.venv\Scripts\pip install -r voice/requirements.txt     # Linux/macOS: voice/.venv/bin/pip
+# add the speech provider key to .env (Google: GOOGLE_APPLICATION_CREDENTIALS, see below)
+voice\.venv\Scripts\python voice/pipecat_bot.py
+```
+
+Open http://localhost:7860, press Connect, allow the microphone, and say
+"kal 20 packet toned milk aur 10 curd bhejna", then "haan ji" to confirm.
+
+### Choose the speech providers
+
+Listening (`VOICE_STT`) and speaking (`VOICE_TTS`) are chosen separately in `.env`, so you can compare
+providers or mix them without code changes (`voice/providers.py`). Default: **Google** for both.
+
+| Provider | `VOICE_STT` | `VOICE_TTS` | Keys in `.env` | Default model / voice |
+| --- | --- | --- | --- | --- |
+| **Google Cloud** | `google` | `google` | `GOOGLE_APPLICATION_CREDENTIALS` (service-account JSON path; enable Speech-to-Text and Text-to-Speech APIs) | Chirp 3, auto-detects among `VOICE_STT_LANGUAGES`; voice `hi-IN-Chirp3-HD-Charon` |
+| **Sarvam** | `sarvam` | `sarvam` | `SARVAM_API_KEY` | saaras:v4 (`translit` mode); bulbul:v3 voice `shubh` |
+| **Azure Speech** | `azure` | `azure` | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | first of `VOICE_STT_LANGUAGES` (Pipecat's Azure listens in one language); voice `hi-IN-SwaraNeural` (`te-IN-ShrutiNeural` for Telugu) |
+| **Deepgram** | `deepgram` | – | `DEEPGRAM_API_KEY` | nova-3 multilingual (Hindi-English mix; no Telugu) |
+| **ElevenLabs** | – | `elevenlabs` | `ELEVENLABS_API_KEY` | eleven_flash_v2_5, stock voice |
+
+`VOICE_LANGUAGE` (default `hi-IN`) is the language the bot speaks; `VOICE_STT_MODEL`, `VOICE_TTS_MODEL`
+and `VOICE_TTS_VOICE` override the defaults. A missing key stops start-up with the variable to set.
+Suggested comparison: say the same 5 sentences (Hindi, Telugu, Hinglish, numbers, "haan ji") with each
+`VOICE_STT`, and note what was heard (it is logged as `heard=...`).
+
+| Piece | What it does |
+| --- | --- |
+| `MastraChatBridge` | Sits where an LLM service normally sits in a Pipecat pipeline: one finished user turn in, Mastra's reply out. Ignores speculative turns, so a guessed "yes" never places an order |
+| `voice/providers.py` | Builds the STT/TTS chosen by `VOICE_STT` / `VOICE_TTS` |
+| `voice/speech_text.py` | `to_speech()` turns "- 20 x Milk = Rs 1080.00" into "20 Milk, 1080 rupees"; `normalize_spoken_reply()` maps short spoken answers ("haan ji", "theek hai", "हाँ जी", "అవును", "nahi") to yes/no, only while an order is waiting |
+| `transport_params` | `webrtc` for the browser test page; `exotel`, `plivo`, `twilio` for phone calls through the same bot (run with `-t exotel` behind a public URL, see the Pipecat telephony docs) |
+
+Still to do for production: look the retailer up from the caller's phone number (now `VOICE_RETAILER_ID`),
+voice-specific reply instructions in the agent (short sentences, numbers in words), and latency tuning
+(a faster model such as `anthropic/claude-haiku-5-5`).
+
 ## How it is built
 
 | File | What it does |

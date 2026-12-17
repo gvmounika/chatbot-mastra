@@ -1,7 +1,8 @@
-/** HTTP API (Hono): POST /chat, DELETE /sessions/:tenant/:channel/:retailer, GET /health, test page. */
+/** HTTP API (Hono): POST /chat, DELETE /sessions/:tenant/:channel/:retailer, /speech/*, GET /health, test page. */
 import { readFile } from 'node:fs/promises';
 import { Hono } from 'hono';
 import { chatRequestSchema, type ChatService } from './chat-service.js';
+import { speechRoutes } from './speech.js';
 
 const PAGE = new URL('../public/index.html', import.meta.url);
 
@@ -20,6 +21,8 @@ export function createApp(service: ChatService) {
     await service.reset(tenant, channel, retailer);
     return c.json({ cleared: true });
   });
+
+  app.route('/speech', speechRoutes()); // mic input + spoken replies for the test page (Sarvam)
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
 

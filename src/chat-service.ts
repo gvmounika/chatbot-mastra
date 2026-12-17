@@ -12,8 +12,9 @@ import { formatRupees, toPaise } from './ofbiz/money.js';
 import type { OfbizClient } from './ofbiz/client.js';
 import type { ChatContext, PlaceOrderInput } from './mastra/tools.js';
 
-export const YES_WORDS = new Set(['yes', 'y', 'confirm', 'confirmed', 'ok', 'okay', 'sure', 'haan', 'ha', 'avunu', 'sari']);
-export const NO_WORDS = new Set(['no', 'n', 'cancel', 'stop', 'nahi', 'nako', 'vaddu', 'ledu']);
+import { NO_WORDS, YES_WORDS, confirmPrompt, orderHeader, replyWord, scriptLanguage, totalLabel } from './confirm-text.js';
+
+export { NO_WORDS, YES_WORDS };
 
 export const chatRequestSchema = z.object({
   // In production tenant_id / retailer_id come from the verified caller (WhatsApp phone lookup,
@@ -127,7 +128,7 @@ export class ChatService {
       let prompt: string | null = req.message;
       const pending = await this.suspendedRuns(thread, resource);
       if (pending.length) {
-        const word = req.message.trim().toLowerCase().replace(/[.!]+$/, '');
+        const word = replyWord(req.message);
         const approve = YES_WORDS.has(word);
         const reason = NO_WORDS.has(word)
           ? 'The user cancelled. Do not place it.'
@@ -152,6 +153,8 @@ export class ChatService {
     }
 
     const last = results[results.length - 1]!;
+    // The confirmation is written in the language of the message that asked for the order.
+    const language = scriptLanguage(req.message);
     const pending: PendingApproval[] = [];
     if (last.finishReason === 'suspended' && last.suspendPayload?.toolCallId) {
       const p = last.suspendPayload;
@@ -160,12 +163,12 @@ export class ChatService {
         tool_name: p.toolName,
         args: p.args,
         summary: p.toolName === 'place_order'
-          ? await this.orderSummary(p.args as PlaceOrderInput, req)
+          ? await this.orderSummary(p.args as PlaceOrderInput, req, language)
           : `Please confirm ${p.toolName}: ${JSON.stringify(p.args)}`,
       });
     }
     const reply = pending.length
-      ? pending.map((p) => p.summary).join('\n\n') + '\n\nReply YES to confirm or NO to cancel.'
+      ? pending.map((p) => p.summary).join('\n\n') + '\n\n' + confirmPrompt(language)
       : last.text;
 
     const usage = {
@@ -178,7 +181,7 @@ export class ChatService {
   }
 
   /** Build the confirmation text from OFBiz prices, not from the model, so totals are exact. */
-  private async orderSummary(args: PlaceOrderInput, req: ChatRequest): Promise<string> {
+  private async orderSummary(args: PlaceOrderInput, req: ChatRequest, language = 'en'): Promise<string> {
     let catalogue = new Map<string, { name: string; unit_price: string }>();
     try {
       const products = await this.opts.ofbiz.listProducts(req.tenant_id, req.retailer_id);
@@ -196,7 +199,7 @@ export class ChatService {
         return `- ${item.quantity} x ${name}`;
       }
     });
-    const totalLine = total ? `\nTotal: Rs ${formatRupees(total)}` : '';
-    return `Please confirm your order for ${args.delivery_date}:\n${lines.join('\n')}${totalLine}`;
+    const totalLine = total ? `\n${totalLabel(language)}: Rs ${formatRupees(total)}` : '';
+    return `${orderHeader(language, String(args.delivery_date))}\n${lines.join('\n')}${totalLine}`;
   }
 }

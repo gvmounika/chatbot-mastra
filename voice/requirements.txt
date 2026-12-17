@@ -1,0 +1,6 @@
+# Pipecat voice front end for the Mastra bot (Python; talks to the Mastra server over HTTP).
+#   python -m venv voice/.venv
+#   voice/.venv/Scripts/pip install -r voice/requirements.txt     (Linux/macOS: voice/.venv/bin/pip)
+pipecat-ai[silero,webrtc,runner,google,sarvam,azure,deepgram,elevenlabs]~=1.17
+httpx>=0.27
+python-dotenv>=1.0
